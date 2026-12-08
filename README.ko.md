@@ -1,4 +1,4 @@
-# 샤오미 BE6500 (RN02) OpenWrt
+# OpenWrt for BE6500 (RN02)
 
 [English](README.md) | **한국어**
 
