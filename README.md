@@ -17,7 +17,7 @@ An unofficial OpenWrt port for the Xiaomi BE6500 (model RN02, mainland China; Qu
 
 | Feature | Status |
 |---|---|
-| 3 LAN ports, WAN (DHCP), 2.5 Gbit/s | Working |
+| 3 LAN ports, WAN (DHCP), 2.5 Gbit/s link | Working |
 | Wi-Fi 5 GHz (QCN6224, 4x4) | Working (80 MHz tested) |
 | Wi-Fi 2.4 GHz (IPQ5312, 2x2) | Working at 20 MHz, **after installing its firmware** (see below) |
 | Recovery of the 2.4 GHz radio after a firmware crash | Working (back in about 10 s) |
