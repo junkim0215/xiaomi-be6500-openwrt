@@ -29,7 +29,7 @@ An unofficial OpenWrt port for the Xiaomi BE6500 (model RN02, mainland China; Qu
 | Switch port counters (`ethtool -S <port>`) | Working |
 | LuCI, sysupgrade (keeping settings) | Working |
 | Returning to the stock firmware in the other slot | Working |
-| 5 GHz 160 MHz and DFS, PPPoE, routing above 100 Mbit/s | **Untested** |
+| 5 GHz 160 MHz and DFS, IPv6, PPPoE, routing above 100 Mbit/s | **Untested** |
 | Units with GigaDevice flash | **Untested** (the tested unit has ESMT F50D1G41LB) |
 
 Tested on a single unit, installed from stock firmware 1.0.64 (the newest version in December 2026). The install test was done with the build just before this release, made from the same source; the release image itself was checked with sysupgrade.
