@@ -1,12 +1,17 @@
 # OpenWrt for Xiaomi BE6500 (RN02)
 
+**English** | [한국어](README.ko.md)
+
+> [!TIP]
+> **Choosing a router for OpenWrt?** Pick one with official OpenWrt support instead. This port is for people who already own a BE6500.
+
 Unofficial OpenWrt build for the Xiaomi BE6500 (model RN02, Qualcomm IPQ5312, mainland China).
 
 **Status: pre-release (test build).** It has been running as the author's main router, but it has been tested on one unit and one internet line only. Read "Known issues" and "Not tested" before installing. Reports are welcome in the issue tracker.
 
-This is not an official OpenWrt image. It is built on two pull requests that are not merged yet (openwrt/openwrt #23161 and #25902). You cannot switch to an official OpenWrt image with sysupgrade.
-
-[한국어 README](README.ko.md)
+> [!WARNING]
+> - This is unofficial firmware. Installing it may void your warranty, and if a flash goes wrong you may need a UART connection to recover. Use it at your own risk.
+> - This is not an official OpenWrt image. It is built on two pull requests that are not merged yet (openwrt/openwrt #23161 and #25902). You cannot switch to an official OpenWrt image with sysupgrade.
 
 ## Hardware
 
