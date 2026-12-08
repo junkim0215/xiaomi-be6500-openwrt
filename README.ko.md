@@ -1,61 +1,58 @@
 # 샤오미 BE6500 (RN02) OpenWrt
 
-샤오미 BE6500(모델 RN02, 퀄컴 IPQ5312, 중국 내수용)을 위한 비공식 OpenWrt 빌드입니다.
+[English](README.md) | **한국어**
 
-**상태: 시험판(pre-release).** 제작자가 메인 공유기로 쓰고 있지만, 기기 한 대와 인터넷 회선 한 곳에서만 시험했습니다. 설치하기 전에 "알려진 문제"와 "시험하지 않은 것"을 읽어 주세요. 문제 보고는 이슈로 부탁합니다.
+> [!TIP]
+> **OpenWrt용 공유기를 고르는 중이신가요?** 공식 OpenWrt 지원 기기를 고르세요. 이 포트는 이미 BE6500을 갖고 있는 분을 위한 것입니다.
 
-공식 OpenWrt 이미지가 아닙니다. 아직 병합되지 않은 PR 두 개(openwrt/openwrt #23161, #25902) 위에서 만든 빌드라, sysupgrade로 공식 이미지로 넘어갈 수 없습니다.
+샤오미 BE6500(모델 RN02, 중국 내수용. 퀄컴 IPQ5312, RAM 512 MiB, SPI-NAND 128 MiB, QCN6224 5 GHz Wi-Fi, QCA8386 2.5GbE 4포트 스위치)을 위한 비공식 OpenWrt 포트입니다. 순정 U-Boot를 그대로 쓰고, 순정 펌웨어를 첫 번째 슬롯에 남겨 둡니다.
 
-[English README](README.md)
+**시험판(pre-release)입니다.** 제작자가 메인 공유기로 쓰고 있지만, 기기 한 대와 인터넷 회선 한 곳에서만 시험했습니다. 문제 보고는 이슈로 부탁합니다.
 
-## 하드웨어
+> [!WARNING]
+> - 비공식 펌웨어입니다. 설치하면 보증을 받지 못할 수 있고, 플래싱이 잘못되면 복구에 UART 연결이 필요할 수 있습니다. 사용에 따른 책임은 본인에게 있습니다.
+> - 공식 OpenWrt 이미지가 아닙니다. 아직 병합되지 않은 PR 두 개(openwrt/openwrt #23161, #25902) 위에서 만든 빌드라, sysupgrade로 공식 이미지로 넘어갈 수 없습니다.
 
-| | |
+## 지원 현황
+
+| 기능 | 상태 |
 |---|---|
-| SoC | 퀄컴 IPQ5312, Cortex-A53 4코어 1.1 GHz |
-| RAM | 512 MiB DDR3L |
-| 플래시 | 128 MiB SPI-NAND (시험한 기기는 ESMT F50D1G41LB. GigaDevice 플래시가 들어간 기기도 있다고 하나 시험하지 못함) |
-| 2.4 GHz | IPQ5312 내장, 2x2, 802.11b/g/n/ax/be |
-| 5 GHz | QCN6224 (PCIe), 4x4, 802.11a/n/ac/ax/be |
-| 이더넷 | QCA8386 스위치, 2.5GbE 4포트 |
-| 버튼 | Reset, Mesh |
-| LED | 상태 LED 1개 (흰색, 주황색) |
-| USB | 없음 |
-| 전원 | 12 V DC, 2 A |
-| UART | 기판의 패드 4개, 115200 8N1, 신호 전압 **1.8 V**. 기판 중앙에서부터 1.8V, RX, GND, TX. 1.8V 패드는 연결하지 않습니다. |
+| LAN 3포트, WAN (DHCP), 2.5 Gbit/s | 동작 |
+| Wi-Fi 5 GHz (QCN6224, 4x4) | 동작 (80 MHz에서 시험) |
+| Wi-Fi 2.4 GHz (IPQ5312, 2x2) | 20 MHz로 동작. **펌웨어를 설치한 뒤** (아래 참고) |
+| 2.4 GHz 펌웨어 크래시 뒤 라디오 복구 | 동작 (약 10초 뒤 복귀) |
+| 소프트웨어 라우팅 오프로드 | 동작, 기본 켜짐 |
+| 하드웨어 라우팅 오프로드 (PPE) | **미지원** |
+| 상태 LED (흰색, 주황색), reset 버튼 | 동작 |
+| Mesh 버튼, WPS | 미지원 (버튼을 눌러도 동작 없음) |
+| 순정 MAC 주소 | 동작 |
+| 스위치 포트 카운터 (`ethtool -S <포트>`) | 동작 |
+| LuCI, sysupgrade (설정 유지) | 동작 |
+| 다른 슬롯의 순정 펌웨어로 돌아가기 | 동작 |
+| 5 GHz 160 MHz와 DFS, PPPoE, 100 Mbit/s를 넘는 라우팅 | **미시험** |
+| GigaDevice 플래시가 들어간 기기 | **미시험** (시험한 기기는 ESMT F50D1G41LB) |
 
-## 되는 것
+기기 한 대에서, 순정 펌웨어 1.0.64(2026년 12월 기준 최신)에서 설치해 시험했습니다. 설치 시험은 이 릴리스 바로 전의, 같은 소스로 만든 빌드로 했고, 릴리스 이미지 자체는 sysupgrade로 확인했습니다.
 
-- 이더넷: WAN과 LAN 3포트, 2.5 Gbit/s, 소프트웨어 플로 오프로딩
-- 5 GHz AP (80 MHz에서 시험)
-- 2.4 GHz AP, 20 MHz. **펌웨어를 설치한 뒤** 동작합니다(아래 참고)
-- 2.4 GHz 펌웨어가 죽으면 자동 복구 (약 10초 뒤 라디오가 돌아옴)
-- 상태 LED, reset 버튼
-- `ethtool -S <포트>`로 스위치 포트 카운터 보기
-- sysupgrade (설정 유지, 초기화 모두)
-- 순정 펌웨어가 다른 슬롯에 그대로 남아 있어 다시 부팅할 수 있음
+### 처리량 (소프트웨어 오프로드, 100 Mbit/s 회선)
 
-## 안 되는 것
+| 시험 | 결과 |
+|---|---|
+| 인터넷 속도 측정, Wi-Fi 기기, 다운로드 | 약 94 Mbit/s (회선 한계) |
+| 인터넷 속도 측정, Wi-Fi 기기, 업로드 | 약 94 Mbit/s (회선 한계) |
+| 더 빠른 회선에서의 라우팅 | 측정하지 않음 |
 
-- **하드웨어 플로 오프로딩(PPE).** 라우팅을 CPU가 처리합니다. 100 Mbit/s 회선에서는 회선 속도가 그대로 나오며, 더 빠른 회선에서의 한계는 측정하지 못했습니다.
-- 2.4 GHz에서 20 MHz보다 넓은 채널 폭
-- WPS. Mesh 버튼은 눌러도 아무 동작이 없습니다.
-- 2.4 GHz 라디오의 펌웨어 크래시 덤프 (꺼 둠)
+하드웨어 오프로드가 없어 라우팅을 CPU가 처리하므로, 기가급 이상 회선에서는 순정 펌웨어보다 느립니다.
 
-## 시험하지 않은 것
+## 다운로드
 
-- 100 Mbit/s를 넘는 라우팅 처리량
-- 5 GHz 160 MHz, DFS 채널
-- 2.4 GHz에 많은 기기가 붙는 경우. 저메모리 프로파일로 동작해 접속 한도가 낮아져 있습니다.
-- GigaDevice 플래시가 들어간 기기
-- PPPoE 등 DHCP 이외의 WAN 방식
-- 이 릴리스를 1.0.64보다 오래된 순정에서 설치하는 것 (이전 빌드는 1.0.29에서 설치해 봄)
+파일은 [Releases](../../releases)에서 받습니다.
 
-## 알려진 문제
-
-- 재부팅 직후 WAN 포트가 수신만 하고 송신하지 않아 인터넷이 안 된 일이 한 번 있었습니다. 다시 재부팅하니 해결됐고, 그 뒤로는 나오지 않았으며 원인은 모릅니다. 겪으시면 가능하면 재부팅하기 전에 `dmesg`, `ethtool -S eth0`, `ethtool -S wan` 출력을 보고해 주세요.
-- 기기가 접속을 끊을 때 커널 로그에 `failed to flush transmit queue, data pkts pending N`이 가끔 찍힙니다. 영향은 확인되지 않았습니다.
-- 부팅 중 `clk-rcg2.c` 커널 경고(call trace 포함)가 두 번 나옵니다. 영향은 확인되지 않았습니다.
+| 파일 | 용도 |
+|---|---|
+| `…-squashfs-factory-rNN.ubi` | 첫 설치용. 순정 펌웨어에서 SSH로 기록 |
+| `…-squashfs-sysupgrade-rNN.bin` | OpenWrt에서 업그레이드 (설정 유지) |
+| `SHA256SUMS` | 두 이미지의 체크섬 |
 
 ## 2.4 GHz 펌웨어
 
@@ -78,101 +75,79 @@ be6500-fetch-2g-fw --reboot
 | sysupgrade, 설정 초기화(`-n`) | 지워짐. 도구를 다시 실행 |
 | 공장 초기화 | 지워짐. 도구를 다시 실행 |
 
-## 포트, LED, 버튼
-
-- 케이스에 적힌 번호 기준으로 1, 2, 3번이 LAN, **4번이 WAN**입니다. (순정은 WAN 포트를 자동으로 찾지만 OpenWrt는 고정입니다.)
-- LED: 부팅 중, failsafe, 업그레이드 중에는 주황색, 동작 중에는 흰색
-- Reset 버튼: 짧게 누르면 재부팅, 5초 이상 누르면 공장 초기화
-- 기본 주소 192.168.1.1, 사용자 `root`, 비밀번호 없음. Wi-Fi는 직접 켜기 전까지 꺼져 있습니다.
-
-## 설치
+## 설치 (UART 없이, 순정 펌웨어에서 SSH로)
 
 OpenWrt는 두 번째 시스템 슬롯(`rootfs_1`)에 기록됩니다. 첫 번째 슬롯에는 순정 펌웨어가 그대로 남습니다. OpenWrt가 첫 부팅에 실패하면 공유기가 스스로 순정으로 돌아갑니다.
 
-순정 1.0.64(2026년 12월 기준 최신)에서 설치를 시험했습니다. 그 시험은 이 릴리스 바로 전의, 같은 소스로 만든 빌드로 했고, 릴리스 이미지 자체는 sysupgrade로 확인했습니다.
+1. 순정 펌웨어에 root SSH를 엽니다.
+   - **순정 1.0.64:** [xiaomi-be6500-ssh-tool](https://github.com/junkim0215/xiaomi-be6500-ssh-tool). **Windows 전용**이며, 키 인증 방식의 임시 root SSH를 포트 2222에 열고 키 파일 `rn02_key`를 홈 폴더에 만들어 줍니다. 재부팅하면 SSH는 사라집니다.
+   - **순정 1.0.29, 1.0.42, 1.0.43:** [XMiR-Patcher](https://github.com/openwrt-xiaomi/xmir-patcher) (포트 22의 일반 SSH. 아래 명령에서 포트와 키 옵션은 빼면 됩니다). 이 릴리스로는 시험하지 않았습니다.
 
-**순정 1.0.64에서 설치하려면 Windows PC가 필요합니다.** 그 버전용 SSH 도구가 Windows 전용이기 때문입니다.
+   아래 명령은 1.0.64 도구를 쓴 뒤 Windows PowerShell에서 입력하는 기준입니다.
 
-### 1. 순정 펌웨어에 SSH 열기
+   ```
+   ssh -p 2222 -i "$HOME\rn02_key" -o UserKnownHostsFile=NUL -o StrictHostKeyChecking=no -o PubkeyAcceptedAlgorithms=+ssh-rsa -o HostkeyAlgorithms=+ssh-rsa root@192.168.31.1
+   ```
 
-- **순정 1.0.64:** [xiaomi-be6500-ssh-tool](https://github.com/junkim0215/xiaomi-be6500-ssh-tool) (Windows). 키 인증 방식의 임시 root SSH를 **포트 2222**에 열고, 키 파일 `rn02_key`를 홈 폴더에 만들어 줍니다. 재부팅하면 SSH는 사라집니다.
-- **순정 1.0.29, 1.0.42, 1.0.43:** [XMiR-Patcher](https://github.com/openwrt-xiaomi/xmir-patcher) (포트 22의 일반 SSH. 아래 명령에서 포트와 키 옵션은 빼면 됩니다.)
+2. 공유기에서 슬롯을 확인합니다. 첫 명령은 `0`이 나와야 하고, mtd20이 `rootfs_1`이어야 합니다.
 
-아래 명령은 1.0.64 도구를 쓴 뒤 Windows PowerShell에서 입력하는 기준입니다.
+   ```
+   nvram get flag_boot_rootfs
+   grep rootfs /proc/mtd
+   ```
 
-```
-ssh -p 2222 -i "$HOME\rn02_key" -o UserKnownHostsFile=NUL -o StrictHostKeyChecking=no -o PubkeyAcceptedAlgorithms=+ssh-rsa -o HostkeyAlgorithms=+ssh-rsa root@192.168.31.1
-```
+   - **`1`이 나오면**(순정 업데이트나 복구 직후에 흔함) 순정이 두 번째 슬롯에서 돌고 있는 것입니다. 다른 슬롯으로 한 번 부팅하고 SSH를 다시 연 뒤 이 단계를 반복합니다.
 
-### 2. 슬롯 확인
+   ```
+   nvram set flag_ota_reboot=1
+   nvram set flag_boot_success=1
+   nvram set flag_last_success=1
+   nvram set flag_try_sys1_failed=0
+   nvram set flag_try_sys2_failed=0
+   nvram commit
+   reboot
+   ```
 
-공유기에서:
+3. factory 이미지를 복사합니다. 공유기의 SSH 창이 아니라 **PC에서** 실행합니다. 순정 펌웨어에는 `scp -O`가 필요합니다.
 
-```
-nvram get flag_boot_rootfs
-grep rootfs /proc/mtd
-```
+   ```
+   scp -O -P 2222 -i "$HOME\rn02_key" -o UserKnownHostsFile=NUL -o StrictHostKeyChecking=no -o PubkeyAcceptedAlgorithms=+ssh-rsa -o HostkeyAlgorithms=+ssh-rsa openwrt-xiaomi_be6500-squashfs-factory-r27-pre1.ubi root@192.168.31.1:/tmp/factory.ubi
+   ```
 
-첫 명령은 `0`이 나와야 하고, mtd20이 `rootfs_1`이어야 합니다.
+4. 공유기에서 파일을 확인하고 기록합니다. 체크섬이 `SHA256SUMS`와 같아야 하며, 다르면 진행하지 않습니다.
 
-`1`이 나오면(순정 업데이트나 복구 직후에 흔함) 다른 슬롯으로 한 번 부팅한 뒤 SSH를 다시 엽니다.
+   ```
+   sha256sum /tmp/factory.ubi
+   ubiformat /dev/mtd20 -f /tmp/factory.ubi -s 2048 -O 2048 -y
+   ```
 
-```
-nvram set flag_ota_reboot=1
-nvram set flag_boot_success=1
-nvram set flag_last_success=1
-nvram set flag_try_sys1_failed=0
-nvram set flag_try_sys2_failed=0
-nvram commit
-reboot
-```
+5. 한 번 부팅합니다.
 
-### 3. factory 이미지 복사
+   ```
+   nvram set flag_ota_reboot=1
+   nvram set flag_boot_success=1
+   nvram set flag_last_success=0
+   nvram set flag_try_sys1_failed=0
+   nvram set flag_try_sys2_failed=0
+   nvram commit
+   reboot
+   ```
 
-공유기의 SSH 창이 아니라 **PC에서** 실행합니다. 순정 펌웨어에는 `scp -O`가 필요합니다.
+6. OpenWrt는 `192.168.1.1`에서 뜹니다(사용자 `root`, 비밀번호 없음, Wi-Fi 꺼짐). PC는 1, 2, 3번 포트 중 하나에 연결합니다. 4번은 WAN 포트입니다. PC가 192.168.31.x 주소를 그대로 갖고 있으면 새로 받습니다. 그다음 비밀번호를 정하고 2.4 GHz 펌웨어를 설치합니다.
 
-```
-scp -O -P 2222 -i "$HOME\rn02_key" -o UserKnownHostsFile=NUL -o StrictHostKeyChecking=no -o PubkeyAcceptedAlgorithms=+ssh-rsa -o HostkeyAlgorithms=+ssh-rsa openwrt-xiaomi_be6500-squashfs-factory-r27-pre1.ubi root@192.168.31.1:/tmp/factory.ubi
-```
+   ```
+   ssh root@192.168.1.1
+   passwd
+   be6500-fetch-2g-fw --reboot
+   ```
 
-### 4. 확인하고 기록
+## 업그레이드
 
-공유기에서. 체크섬이 `SHA256SUMS`와 같아야 하며, 다르면 진행하지 않습니다.
+OpenWrt 안에서 LuCI → 시스템 → 백업 / 펌웨어 플래시에 `sysupgrade.bin`을 올립니다(설정 유지 가능). `-F`(강제)는 쓰지 않습니다. factory 이미지는 첫 설치에만 씁니다.
 
-```
-sha256sum /tmp/factory.ubi
-ubiformat /dev/mtd20 -f /tmp/factory.ubi -s 2048 -O 2048 -y
-```
+## 순정으로 돌아가기 (UART 없이)
 
-### 5. 한 번 부팅
-
-```
-nvram set flag_ota_reboot=1
-nvram set flag_boot_success=1
-nvram set flag_last_success=0
-nvram set flag_try_sys1_failed=0
-nvram set flag_try_sys2_failed=0
-nvram commit
-reboot
-```
-
-### 6. OpenWrt에서 처음 할 일
-
-OpenWrt는 192.168.1.1에서 뜹니다. PC는 1, 2, 3번 포트 중 하나에 연결합니다. PC가 192.168.31.x 주소를 그대로 갖고 있으면 새로 받습니다(`ipconfig /release`, `ipconfig /renew`).
-
-```
-ssh root@192.168.1.1
-passwd
-be6500-fetch-2g-fw --reboot
-```
-
-그다음 LuCI(네트워크 → 무선)에서 Wi-Fi를 켭니다.
-
-이후의 업데이트는 `sysupgrade` 이미지를 LuCI나 `sysupgrade` 명령으로 올립니다. factory 이미지는 첫 설치에만 씁니다.
-
-## 순정 펌웨어로 돌아가기
-
-OpenWrt에서, 첫 번째 슬롯에 남아 있는 순정을 부팅합니다.
+OpenWrt에서 아래를 실행하면, U-Boot가 첫 번째 슬롯에 남아 있는 순정 펌웨어를 부팅합니다. 먼저 설정을 백업해 두세요.
 
 ```
 fw_setenv flag_ota_reboot 1
@@ -183,31 +158,63 @@ reboot
 
 OpenWrt는 순정이 업데이트를 설치하기 전까지 두 번째 슬롯에 남아 있습니다. 순정 업데이트는 그 자리를 덮어씁니다.
 
-## 복구
+## reset 버튼으로 복구 (UART 없이)
 
 아무것도 부팅되지 않을 때, U-Boot의 복구 모드가 서명된 순정 이미지를 TFTP로 받아 설치합니다. 두 슬롯 모두에 순정을 쓰므로 OpenWrt는 지워집니다.
 
-1. PC를 192.168.31.100/24로 설정하고 LAN 포트에 연결합니다. WAN 케이블과 다른 기기는 모두 뽑습니다.
+1. PC를 고정 IP `192.168.31.100/24`로 설정하고 LAN 포트에 연결합니다. WAN 케이블과 다른 기기는 모두 뽑습니다.
 2. 샤오미 복구 도구(MIWIFIRepairTool)를 순정 이미지와 함께 실행합니다.
 3. Reset 버튼을 누른 채 전원을 꽂고 5초 이상 계속 누릅니다. LED가 바뀌면 바로 손을 뗍니다.
 4. 기다립니다. 도구가 끝나면 닫고, 전원은 건드리지 않습니다. 순정이 공장 상태로 시작하며, 초기 설정은 Wi-Fi로 합니다.
 
-## 소스에서 빌드
+## 하드웨어 참고
 
-소스: [junkim0215/openwrt](https://github.com/junkim0215/openwrt), 브랜치 `be6500`, 태그 `be6500-r27-pre1`. 릴리스마다 `diffconfig`, `feeds.conf.default`, `feeds.buildinfo`가 첨부돼 있습니다.
+- 케이스에 적힌 번호 기준으로 1, 2, 3번이 LAN, **4번이 WAN**입니다. (순정은 WAN 포트를 자동으로 찾지만 OpenWrt는 고정입니다.)
+- LED: 부팅 중, failsafe, 업그레이드 중에는 주황색, 동작 중에는 흰색
+- Reset 버튼: 짧게 누르면 재부팅, 5초 이상 누르면 공장 초기화
+- USB 포트 없음. 전원 12 V DC, 2 A
+- UART: 기판의 패드 4개, 115200 8N1, 신호 전압 **1.8 V** (3.3 V 어댑터는 쓸 수 없음). 기판 중앙에서부터 1.8V, RX, GND, TX. 1.8V 패드는 연결하지 않습니다.
 
-릴리스 번호는 OpenWrt 베이스 위에 쌓인 커밋 수입니다(`r38677+27` → r27).
+## 알려진 제한
 
-이 빌드는 아직 OpenWrt에 병합되지 않은 다른 분들의 작업에 기대고 있습니다.
+- 재부팅 직후 WAN 포트가 수신만 하고 송신하지 않아 인터넷이 안 된 일이 한 번 있었습니다. 다시 재부팅하니 해결됐고, 그 뒤로는 나오지 않았으며 원인은 모릅니다. 겪으시면 가능하면 재부팅하기 전에 `dmesg`, `ethtool -S eth0`, `ethtool -S wan` 출력을 보고해 주세요.
+- 2.4 GHz 라디오는 저메모리 프로파일로 동작해 접속 한도가 낮아져 있습니다. 2.4 GHz에 많은 기기가 붙는 경우는 시험하지 않았습니다.
+- 기기가 접속을 끊을 때 커널 로그에 `failed to flush transmit queue, data pkts pending N`이 가끔 찍힙니다. 영향은 확인되지 않았습니다.
+- 부팅 중 `clk-rcg2.c` 커널 경고(call trace 포함)가 두 번 나옵니다. 영향은 확인되지 않았습니다.
+- 2.4 GHz 라디오의 펌웨어 크래시 덤프는 꺼 두었습니다.
+- 공식 `base`, `luci`, `packages`, `routing`, `telephony`, `video` 패키지 피드만 쓸 수 있습니다. 이미지에 없는 커널 모듈은 `apk add kmod-…`로 설치할 수 없습니다.
 
-- openwrt/openwrt #23161, IPQ53xx 서브타깃 (Til Kaiser)
-- openwrt/openwrt #25902, QCA8386 스위치 드라이버 (Luca C)
-- 커널 메일링 리스트의 IPQ5332 CMN PLL, WCSS remoteproc 패치
+## 소스와 빌드
 
-## 라이선스
+소스는 junkim0215/openwrt의 `be6500` 브랜치에 있습니다. 릴리스마다 태그(`be6500-rNN`)에서 빌드하며, 릴리스 노트에 태그와 커밋이 적혀 있습니다. 릴리스 번호는 OpenWrt 베이스 위에 쌓인 커밋 수입니다(`r38677+27` → r27).
 
-이 저장소의 문서는 MIT 라이선스입니다. 펌웨어 이미지는 OpenWrt와 리눅스의 구성 요소로 이루어져 있으며 각자의 라이선스(대부분 GPL-2.0)를 따릅니다. 이미지에 든 Wi-Fi 보드 데이터는 순정 펌웨어에서 가져온 것입니다.
+```
+git clone https://github.com/junkim0215/openwrt.git && cd openwrt
+git checkout be6500-rNN    # 예: be6500-r27-pre1
+./scripts/feeds update -a && ./scripts/feeds install -a
+cp <diffconfig> .config && make defconfig && make -j$(nproc)
+```
+
+## 다른 기기
+
+- [ipTIME BE5100M](https://github.com/junkim0215/iptime-be5100m-openwrt) (Airoha AN7563)
+- [ipTIME BE3600plus](https://github.com/junkim0215/iptime-be3600plus-openwrt) (Airoha AN7563)
+- [ipTIME BE5100plus](https://github.com/junkim0215/iptime-be5100plus-openwrt) (MediaTek MT7987, 공식 OpenWrt 지원 전까지의 미리보기)
+- [ipTIME BE7200M / BE7208M](https://github.com/junkim0215/iptime-be7200m-openwrt) (MediaTek MT7988D)
 
 ## 감사
 
-위 PR의 작성자들과 XMiR-Patcher의 작성자에게 감사드립니다.
+이 포트는 다음 분들의 작업 위에 만들어졌습니다.
+
+- **Til Kaiser**: IPQ53xx 서브타깃, openwrt/openwrt#23161
+- **Luca C**: QCA8386 스위치 드라이버, openwrt/openwrt#25902
+- **Luo Jie** (Qualcomm): IPQ5332 CMN PLL 시리즈와 업스트림 PPE, QCA8084 드라이버
+- **JiaY-shi**: IPQ5332 2.4 GHz 라디오용 WCSS UserPD 부트 인자 패치
+- [XMiR-Patcher](https://github.com/openwrt-xiaomi/xmir-patcher)의 작성자들
+- OpenWrt 프로젝트
+
+이 포트는 Claude(Anthropic)의 도움을 받아 작성했으며, 변경 사항은 실제 기기에서 시험했습니다.
+
+이 저장소의 문서는 MIT 라이선스입니다. 펌웨어 이미지는 OpenWrt와 리눅스의 구성 요소로 이루어져 있으며 각자의 라이선스(대부분 GPL-2.0)를 따릅니다.
+
+이미지에는 Wi-Fi용 바이너리 펌웨어와 보드 데이터도 들어 있습니다. 해당 OpenWrt 패키지의 라이선스 정보를 참고하세요. 보드 데이터는 순정 펌웨어에서 가져온 것입니다.
