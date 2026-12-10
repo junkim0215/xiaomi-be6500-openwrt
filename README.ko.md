@@ -21,28 +21,44 @@
 | Wi-Fi 5 GHz (QCN6224, 4x4) | 동작 (80 MHz에서 시험) |
 | Wi-Fi 2.4 GHz (IPQ5312, 2x2) | 20 MHz로 동작. **펌웨어를 설치한 뒤** (아래 참고) |
 | 2.4 GHz 펌웨어 크래시 뒤 라디오 복구 | 동작 (약 10초 뒤 복귀) |
-| 소프트웨어 라우팅 오프로드 | 동작, 기본 켜짐 |
-| 하드웨어 라우팅 오프로드 (PPE) | **미지원** |
+| 소프트웨어 라우팅 오프로드 | 동작, 기본 꺼짐 |
+| 하드웨어 라우팅 오프로드 (PPE) | 유선 IPv4 NAT에서 동작, **기본 꺼짐** (아래 참고) |
+| 태그 WAN (`wan.N`), 브리지 VLAN 필터링 | 이 릴리스에서는 **동작하지 않음** (알려진 제한 참고) |
 | 상태 LED (흰색, 주황색), reset 버튼 | 동작 |
 | Mesh 버튼, WPS | 미지원 (버튼을 눌러도 동작 없음) |
 | 순정 MAC 주소 | 동작 |
 | 스위치 포트 카운터 (`ethtool -S <포트>`) | 동작 |
 | LuCI, sysupgrade (설정 유지) | 동작 |
 | 다른 슬롯의 순정 펌웨어로 돌아가기 | 동작 |
-| 5 GHz 160 MHz와 DFS, IPv6, PPPoE, 100 Mbit/s를 넘는 라우팅 | **미시험** |
+| 5 GHz 160 MHz와 DFS, IPv6, PPPoE | **미시험** |
 | GigaDevice 플래시가 들어간 기기 | **미시험** (시험한 기기는 ESMT F50D1G41LB) |
 
-기기 한 대에서, 순정 펌웨어 1.0.64(2026년 12월 기준 최신)에서 설치해 시험했습니다. 설치 시험은 이 릴리스 바로 전의, 같은 소스로 만든 빌드로 했고, 릴리스 이미지 자체는 sysupgrade로 확인했습니다.
+기기 한 대에서 시험했습니다. 순정 펌웨어 1.0.64(2026년 12월 기준 최신)에서 설치하는 과정은 r27 빌드로 시험했고, r102 이미지 자체는 sysupgrade로 확인했습니다.
 
-### 처리량 (소프트웨어 오프로드, 100 Mbit/s 회선)
+### 처리량
 
-| 시험 | 결과 |
-|---|---|
-| 인터넷 속도 측정, Wi-Fi 기기, 다운로드 | 약 94 Mbit/s (회선 한계) |
-| 인터넷 속도 측정, Wi-Fi 기기, 업로드 | 약 94 Mbit/s (회선 한계) |
-| 더 빠른 회선에서의 라우팅 | 측정하지 않음 |
+유선 IPv4 NAT, iperf3 30초. 클라이언트는 LAN 포트, 서버는 WAN 쪽에 두었고 둘 다 2.5 Gbit/s 링크입니다.
 
-하드웨어 오프로드가 없어 라우팅을 CPU가 처리하므로, 기가급 이상 회선에서는 순정 펌웨어보다 느립니다.
+| 시험 | 하드웨어 오프로드 | 소프트웨어 오프로드 |
+|---|---|---|
+| 업로드 (LAN → WAN) | 약 2.2 Gbit/s, CPU 약 1 % | 약 880 Mbit/s, 코어 하나 92 % |
+| 다운로드 (WAN → LAN) | 약 2.0 Gbit/s, CPU 약 1 % | 약 880 Mbit/s, 코어 하나 92 % |
+| WAN 쪽에서 들어오는 포트 포워딩 | 1.9~2.2 Gbit/s, CPU 약 0 % | 측정하지 않음 |
+| 클라이언트가 1 Gbit/s 링크일 때 같은 시험 | 약 940 Mbit/s (링크 한계) | 740~900 Mbit/s |
+
+Wi-Fi 기기의 트래픽은 항상 CPU가 라우팅합니다. 100 Mbit/s 인터넷 회선에서 Wi-Fi 기기로 측정한 속도는 양방향 약 94 Mbit/s(회선 한계)였습니다.
+
+## 하드웨어 플로 오프로딩
+
+유선 IPv4 NAT 트래픽(TCP와 UDP, 양방향, 포트 포워딩 포함)을 CPU 대신 SoC의 패킷 엔진(PPE)이 전달할 수 있습니다.
+
+- **기본은 꺼짐**입니다. 켜려면 LuCI → 네트워크 → 방화벽에서 *소프트웨어 플로 오프로딩*을 체크하고, 이어서 *하드웨어 플로 오프로딩*을 체크한 뒤 저장합니다. 재부팅은 필요 없습니다. 끌 때도 같은 곳에서 끕니다.
+- Wi-Fi 트래픽과 IPv6는 가속되지 않습니다. 이전처럼 소프트웨어 경로로 처리됩니다.
+- SQM과 함께 쓰지 마세요. 가속된 트래픽은 CPU를 지나지 않아 속도 제어가 걸리지 않습니다.
+- SSH에서 `be6500-offload-status`를 실행하면 현재 상태를 볼 수 있습니다.
+- 보호 장치: 하드웨어 오프로딩을 켠 부팅이 3분을 넘기지 못하면, 다음 부팅은 모든 트래픽을 소프트웨어로 처리합니다. 그다음 부팅에서 다시 켜집니다.
+
+오프로드 엔진은 Kamil Bienkiewicz의 GL-BE9300 포트에서 가져와 이 기기에 맞게 고친 것입니다(감사 참고).
 
 ## 다운로드
 
@@ -111,7 +127,7 @@ OpenWrt는 두 번째 시스템 슬롯(`rootfs_1`)에 기록됩니다. 첫 번�
 3. factory 이미지를 복사합니다. 공유기의 SSH 창이 아니라 **PC에서** 실행합니다. 순정 펌웨어에는 `scp -O`가 필요합니다.
 
    ```
-   scp -O -P 2222 -i "$HOME\rn02_key" -o UserKnownHostsFile=NUL -o StrictHostKeyChecking=no -o PubkeyAcceptedAlgorithms=+ssh-rsa -o HostkeyAlgorithms=+ssh-rsa openwrt-xiaomi_be6500-squashfs-factory-r27-pre1.ubi root@192.168.31.1:/tmp/factory.ubi
+   scp -O -P 2222 -i "$HOME\rn02_key" -o UserKnownHostsFile=NUL -o StrictHostKeyChecking=no -o PubkeyAcceptedAlgorithms=+ssh-rsa -o HostkeyAlgorithms=+ssh-rsa openwrt-xiaomi_be6500-squashfs-factory-r102-pre1.ubi root@192.168.31.1:/tmp/factory.ubi
    ```
 
 4. 공유기에서 파일을 확인하고 기록합니다. 체크섬이 `SHA256SUMS`와 같아야 하며, 다르면 진행하지 않습니다.
@@ -177,7 +193,12 @@ OpenWrt는 순정이 업데이트를 설치하기 전까지 두 번째 슬롯에
 
 ## 알려진 제한
 
-- 재부팅 직후 WAN 포트가 수신만 하고 송신하지 않아 인터넷이 안 된 일이 한 번 있었습니다. 다시 재부팅하니 해결됐고, 그 뒤로는 나오지 않았으며 원인은 모릅니다. 겪으시면 가능하면 재부팅하기 전에 `dmesg`, `ethtool -S eth0`, `ethtool -S wan` 출력을 보고해 주세요.
+- 이 릴리스에서는 태그 WAN(`wan.N`)이 동작하지 않습니다. 공유기는 태그가 붙은 프레임을 내보내지만, 스위치가 태그가 붙어 들어오는 프레임을 버립니다. 통신사가 WAN 포트에 VLAN 태그를 요구하면 r27-pre1을 그대로 쓰세요. 수정할 예정입니다.
+- 브리지 VLAN 필터링(`br-lan`의 포트별 VLAN)은 지원하지 않습니다.
+- r102부터 스위치가 802.1Q 기반 DSA 태그(`tag_8021q`)를 씁니다. 포트 이름은 그대로입니다.
+- 하드웨어 오프로딩을 켠 채 돌려 본 시간은 며칠이 아니라 몇 시간입니다.
+- 2.5 Gbit/s에서 스트림 4개로 업로드할 때 하드웨어 오프로딩 상태에서 TCP 재전송이 보였습니다. 원인은 아직 살펴보지 않았습니다.
+- r27까지는 부팅 뒤 유선 포트가 수신만 하고 송신하지 않는 일이 가끔 있었고, 주로 설치 직후 첫 부팅에서 나왔습니다. 원인(SoC의 PCS 어댑터가 포트 클록 설정보다 먼저 리셋됨)을 찾아 r102에서 고쳤습니다. 스위치 드라이버가 링크가 올라온 5초 뒤에 한 번 검사해, 오류가 보이면 어댑터를 리셋합니다. 그래도 유선 포트가 송신하지 않으면, 가능하면 재부팅하기 전에 `dmesg`, `ethtool -S eth0`, `ethtool -S wan` 출력을 보고해 주세요.
 - 2.4 GHz 라디오는 저메모리 프로파일로 동작해 접속 한도가 낮아져 있습니다. 2.4 GHz에 많은 기기가 붙는 경우는 시험하지 않았습니다.
 - 기기가 접속을 끊을 때 커널 로그에 `failed to flush transmit queue, data pkts pending N`이 가끔 찍힙니다. 영향은 확인되지 않았습니다.
 - 부팅 중 `clk-rcg2.c` 커널 경고(call trace 포함)가 두 번 나옵니다. 영향은 확인되지 않았습니다.
@@ -186,11 +207,11 @@ OpenWrt는 순정이 업데이트를 설치하기 전까지 두 번째 슬롯에
 
 ## 소스와 빌드
 
-소스는 junkim0215/openwrt의 `be6500` 브랜치에 있습니다. 릴리스마다 태그(`be6500-rNN`)에서 빌드하며, 릴리스 노트에 태그와 커밋이 적혀 있습니다. 릴리스 번호는 OpenWrt 베이스 위에 쌓인 커밋 수입니다(`r38677+27` → r27).
+소스는 junkim0215/openwrt에 있습니다. r27까지는 `be6500` 브랜치, r102는 `be6500-hwoffload` 브랜치입니다. 릴리스마다 태그(`be6500-rNN`)에서 빌드하며, 릴리스 노트에 태그와 커밋이 적혀 있습니다. 릴리스 번호는 OpenWrt 베이스 위에 쌓인 커밋 수입니다(`r38677+102` → r102).
 
 ```
 git clone https://github.com/junkim0215/openwrt.git && cd openwrt
-git checkout be6500-rNN    # 예: be6500-r27-pre1
+git checkout be6500-rNN    # 예: be6500-r102-pre1
 ./scripts/feeds update -a && ./scripts/feeds install -a
 cp <diffconfig> .config && make defconfig && make -j$(nproc)
 ```
@@ -209,6 +230,7 @@ cp <diffconfig> .config && make defconfig && make -j$(nproc)
 - **Til Kaiser**: IPQ53xx 서브타깃, openwrt/openwrt#23161
 - **Luca C**: QCA8386 스위치 드라이버, openwrt/openwrt#25902
 - **Luo Jie** (Qualcomm): IPQ5332 CMN PLL 시리즈와 업스트림 PPE, QCA8084 드라이버
+- **Kamil Bienkiewicz**: PPE 플로 오프로드 엔진, [perceival/openwrt-flint3](https://github.com/perceival/openwrt-flint3)
 - **JiaY-shi**: IPQ5332 2.4 GHz 라디오용 WCSS UserPD 부트 인자 패치
 - [XMiR-Patcher](https://github.com/openwrt-xiaomi/xmir-patcher)의 작성자들
 - OpenWrt 프로젝트
