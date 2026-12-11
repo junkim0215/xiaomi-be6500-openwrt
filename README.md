@@ -2,6 +2,9 @@
 
 **English** | [한국어](README.ko.md)
 
+> [!WARNING]
+> Units with GigaDevice flash (GD5F1GM7RExxG) do not boot. The router falls back to the stock firmware after a power cycle. A fix is coming in the next release. Units with ESMT flash are not affected.
+
 > [!TIP]
 > **Choosing a router for OpenWrt?** Pick one with official OpenWrt support instead. This port is for people who already own a BE6500.
 
