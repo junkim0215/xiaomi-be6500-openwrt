@@ -2,9 +2,6 @@
 
 **English** | [한국어](README.ko.md)
 
-> [!WARNING]
-> Units with GigaDevice flash (GD5F1GM7RExxG) do not boot. The router falls back to the stock firmware after a power cycle. A fix is coming in the next release. Units with ESMT flash are not affected.
-
 > [!TIP]
 > **Choosing a router for OpenWrt?** Pick one with official OpenWrt support instead. This port is for people who already own a BE6500.
 
@@ -26,7 +23,9 @@ An unofficial OpenWrt port for the Xiaomi BE6500 (model RN02, mainland China; Qu
 | Recovery of the 2.4 GHz radio after a firmware crash | Working (back in about 10 s) |
 | Software routing offload | Working, off by default |
 | Hardware routing offload (PPE) | Working for wired IPv4 NAT, **off by default** (see below) |
-| Tagged WAN (`wan.N`), VLAN filtering on the bridge | **Not working** in this release (see Known limitations) |
+| Tagged WAN (`wan.N`) | Working, hardware offload for one tagged WAN (see below) |
+| VLAN filtering on the bridge | **Not supported** (see Known limitations) |
+| Packet steering | On by default (all cores) |
 | Status LED (white, orange), reset button | Working |
 | Mesh button, WPS | Not supported (the button does nothing) |
 | Stock MAC addresses | Working |
@@ -34,9 +33,9 @@ An unofficial OpenWrt port for the Xiaomi BE6500 (model RN02, mainland China; Qu
 | LuCI, sysupgrade (keeping settings) | Working |
 | Returning to the stock firmware in the other slot | Working |
 | 5 GHz 160 MHz and DFS, IPv6, PPPoE | **Untested** |
-| Units with GigaDevice flash | **Untested** (the tested unit has ESMT F50D1G41LB) |
+| Units with GigaDevice flash (GD5F1GM7RExxG) | **Fixed in r120, not yet confirmed on such a unit.** r102-pre1 and earlier do not boot on them (the router falls back to the stock firmware after a power cycle). The tested unit has ESMT F50D1G41LB |
 
-Tested on a single unit. Installing from stock firmware 1.0.64 (the newest version in December 2026) was tested with the r27 builds; the r102 image itself was checked with sysupgrade.
+Tested on a single unit. Installing from stock firmware 1.0.64 (the newest version in December 2026) was tested with the r27 builds; the r120 image itself was checked with sysupgrade.
 
 ### Throughput
 
@@ -44,10 +43,14 @@ Wired IPv4 NAT, iperf3 for 30 seconds, client on a LAN port and server on the WA
 
 | Test | Hardware offload | Software offload |
 |---|---|---|
-| Upload (LAN to WAN) | about 2.2 Gbit/s, CPU about 1 % | about 880 Mbit/s, one core at 92 % |
-| Download (WAN to LAN) | about 2.0 Gbit/s, CPU about 1 % | about 880 Mbit/s, one core at 92 % |
-| Port forwarding from the WAN side | 1.9 to 2.2 Gbit/s, CPU about 0 % | not measured |
-| Same tests with the client on a 1 Gbit/s link | about 940 Mbit/s (link limit) | 740 to 900 Mbit/s |
+| Upload (LAN to WAN) | about 2.2 Gbit/s, CPU about 1 % | about 1.7 Gbit/s, CPU about half busy |
+| Download (WAN to LAN) | about 2.0 Gbit/s, CPU about 1 % | about 1.6 Gbit/s |
+| Upload, tagged WAN (`wan.10`) | about 2.2 Gbit/s, CPU about 1 % | about 1.7 Gbit/s |
+| Download, tagged WAN (`wan.10`) | about 2.0 Gbit/s, CPU about 1 % | about 1.6 Gbit/s |
+| Port forwarding from the WAN side, plain or tagged | 1.9 to 2.2 Gbit/s | not measured |
+| Client on a 1 Gbit/s link | about 940 Mbit/s (link limit) | not measured again |
+
+The software figures are with packet steering on all cores, the default since r120. Now and then a connection lands on a single core and runs at about 900 Mbit/s, which was the limit before r120.
 
 Wi-Fi clients are always routed by the CPU. On a 100 Mbit/s internet line a Wi-Fi client measured about 94 Mbit/s in both directions (line limit).
 
@@ -57,6 +60,8 @@ Wired IPv4 NAT traffic (TCP and UDP, both directions, port forwarding included) 
 
 - It is **off by default**. To turn it on, open LuCI → Network → Firewall, tick *Software flow offloading*, then *Hardware flow offloading*, and save. No reboot is needed. It is turned off the same way.
 - Wi-Fi traffic and IPv6 are not accelerated. They use the software path as before.
+- A tagged WAN (`wan.N`, for ISPs that need a VLAN tag on the WAN port) is accelerated in both directions. Only one is: the one that carries the default route, or else the one with the lowest VLAN ID. Any other `wan.N` uses the software path.
+- Not accelerated, software path: PPPoE, a `wan.N` that has its own MAC address (download only), and LAN clients that send VLAN-tagged frames.
 - Do not combine it with SQM. Accelerated traffic does not pass through the CPU, so it cannot be shaped.
 - `be6500-offload-status` (over SSH) shows the current state.
 - Safety net: if a boot with hardware offloading on does not stay up for 3 minutes, the next boot forwards everything in software. The boot after that turns it on again.
@@ -130,7 +135,7 @@ OpenWrt is written to the second system slot (`rootfs_1`). The first slot keeps 
 3. Copy the factory image. Run this **on the PC**, not in the router's SSH window. The stock firmware needs `scp -O`.
 
    ```
-   scp -O -P 2222 -i "$HOME\rn02_key" -o UserKnownHostsFile=NUL -o StrictHostKeyChecking=no -o PubkeyAcceptedAlgorithms=+ssh-rsa -o HostkeyAlgorithms=+ssh-rsa openwrt-xiaomi_be6500-squashfs-factory-r102-pre1.ubi root@192.168.31.1:/tmp/factory.ubi
+   scp -O -P 2222 -i "$HOME\rn02_key" -o UserKnownHostsFile=NUL -o StrictHostKeyChecking=no -o PubkeyAcceptedAlgorithms=+ssh-rsa -o HostkeyAlgorithms=+ssh-rsa openwrt-xiaomi_be6500-squashfs-factory-r120-pre1.ubi root@192.168.31.1:/tmp/factory.ubi
    ```
 
 4. On the router, check the file and write it. The checksum must match `SHA256SUMS`; do not go on if it does not.
@@ -196,9 +201,9 @@ If nothing boots, U-Boot has a recovery mode that takes a signed stock image ove
 
 ## Known limitations
 
-- Tagged WAN (`wan.N`) does not work in this release: the router sends tagged frames, but the switch drops the tagged frames it receives. If your ISP needs a VLAN tag on the WAN port, stay on r27-pre1. A fix is planned.
-- VLAN filtering on the bridge (per-port VLANs on `br-lan`) is not supported.
-- Since r102 the switch uses 802.1Q-based DSA tagging (`tag_8021q`). The port names are the same.
+- VLAN filtering on the bridge (per-port VLANs on `br-lan`) is not supported. If you need it, r27-pre1 is the only build without this limit, and it has no hardware offloading. Support is planned.
+- Since r102 the switch uses 802.1Q-based DSA tagging (`tag_8021q`), and since r120 it runs in QinQ mode so that tagged WAN frames pass. The port names are the same. VLAN IDs 3072 and above are used internally.
+- PPPoE and IPv6 have not been tested, with or without a tagged WAN. They are expected to work on the software path.
 - Hardware offloading has been run for hours, not days.
 - At 2.5 Gbit/s, an upload with four parallel streams showed TCP retransmissions with hardware offloading. The cause has not been looked into.
 - Up to r27 the wired ports sometimes received but did not send after booting, mostly on the first boot after flashing. The cause was found (the PCS adapter in the SoC was reset before the port clocks were set) and fixed in r102. The switch driver also checks the link 5 seconds after it comes up and resets the adapter if it sees errors. If you still see wired ports that do not send, please report it before rebooting if you can (`dmesg`, `ethtool -S eth0`, `ethtool -S wan`).
@@ -210,14 +215,14 @@ If nothing boots, U-Boot has a recovery mode that takes a signed stock image ove
 
 ## Source and building
 
-The source is in junkim0215/openwrt. Releases up to r27 are on branch `be6500`; r102 is on
-branch `be6500-hwoffload`. Each release is built from a tag (`be6500-rNN`); each release note
+The source is in junkim0215/openwrt. Releases up to r27 are on branch `be6500`; r102 and later are
+on branch `be6500-hwoffload`. Each release is built from a tag (`be6500-rNN`); each release note
 lists its tag and commit. The release number is the number of commits on top of the OpenWrt
-base (`r38677+102` → r102).
+base (`r38677+120` → r120).
 
 ```
 git clone https://github.com/junkim0215/openwrt.git && cd openwrt
-git checkout be6500-rNN    # e.g. be6500-r102-pre1
+git checkout be6500-rNN    # e.g. be6500-r120-pre1
 ./scripts/feeds update -a && ./scripts/feeds install -a
 cp <diffconfig> .config && make defconfig && make -j$(nproc)
 ```
