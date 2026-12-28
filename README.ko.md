@@ -24,7 +24,8 @@
 | 소프트웨어 라우팅 오프로드 | 동작, 기본 꺼짐 |
 | 하드웨어 라우팅 오프로드 (PPE) | 유선 IPv4 NAT에서 동작, **기본 꺼짐** (아래 참고) |
 | 태그 WAN (`wan.N`) | 동작, 태그 WAN 하나까지 하드웨어 오프로드 (아래 참고) |
-| 브리지 VLAN 필터링 | **미지원** (알려진 제한 참고) |
+| 브리지 VLAN 필터링 (포트별 VLAN) | r123부터 동작 (아래 참고) |
+| WireGuard | r123부터 포함 |
 | 패킷 스티어링 | 기본 켜짐 (모든 코어) |
 | 상태 LED (흰색, 주황색), reset 버튼 | 동작 |
 | Mesh 버튼, WPS | 미지원 (버튼을 눌러도 동작 없음) |
@@ -32,27 +33,27 @@
 | 스위치 포트 카운터 (`ethtool -S <포트>`) | 동작 |
 | LuCI, sysupgrade (설정 유지) | 동작 |
 | 다른 슬롯의 순정 펌웨어로 돌아가기 | 동작 |
-| 5 GHz 160 MHz와 DFS, IPv6, PPPoE | **미시험** |
-| GigaDevice 플래시(GD5F1GM7RExxG)가 들어간 기기 | **r120에서 수정, 해당 기기에서는 아직 미확인.** r102-pre1까지는 부팅되지 않습니다(전원을 다시 넣으면 순정 펌웨어로 돌아감). 시험한 기기는 ESMT F50D1G41LB |
+| 5 GHz 160 MHz와 DFS | 채널 116에서 동작(사용자 보고). 레이더 감지 시 동작은 미시험 |
+| IPv6, PPPoE | **미시험** |
+| GigaDevice 플래시가 들어간 기기 | r120에서 동작(사용자 보고). r123은 해당 기기에서 아직 미확인. r102-pre1까지는 부팅되지 않습니다 |
 
-기기 한 대에서 시험했습니다. 순정 펌웨어 1.0.64(2026년 12월 기준 최신)에서 설치하는 과정은 r27 빌드로 시험했고, r120 이미지 자체는 sysupgrade로 확인했습니다.
+사용자 보고라고 적은 것 외에는 제작자의 기기(ESMT 플래시)에서 시험했습니다. 순정 펌웨어 1.0.64(2026년 12월 기준 최신)에서 설치하는 과정은 r27 빌드로 시험했고, 순정 1.0.29에서 r120을 설치한 사용자 보고가 있습니다. r123 이미지 자체는 sysupgrade로 확인했습니다.
 
 ### 처리량
 
-유선 IPv4 NAT, iperf3 30초. 클라이언트는 LAN 포트, 서버는 WAN 쪽에 두었고 둘 다 2.5 Gbit/s 링크입니다.
+유선 IPv4 NAT, iperf3. 클라이언트는 LAN 포트, 서버는 WAN 쪽에 두었고 둘 다 2.5 Gbit/s 링크입니다. 따로 적지 않은 값은 r123에서 측정했습니다.
 
-| 시험 | 하드웨어 오프로드 | 소프트웨어 오프로드 |
-|---|---|---|
-| 업로드 (LAN → WAN) | 약 2.2 Gbit/s, CPU 약 1 % | 약 1.7 Gbit/s, CPU 절반쯤 사용 |
-| 다운로드 (WAN → LAN) | 약 2.0 Gbit/s, CPU 약 1 % | 약 1.6 Gbit/s |
-| 업로드, 태그 WAN (`wan.10`) | 약 2.2 Gbit/s, CPU 약 1 % | 약 1.7 Gbit/s |
-| 다운로드, 태그 WAN (`wan.10`) | 약 2.0 Gbit/s, CPU 약 1 % | 약 1.6 Gbit/s |
-| WAN 쪽에서 들어오는 포트 포워딩 (일반·태그 WAN) | 1.9~2.2 Gbit/s | 측정하지 않음 |
-| 클라이언트가 1 Gbit/s 링크일 때 | 약 940 Mbit/s (링크 한계) | 다시 측정하지 않음 |
+| 시험 | 하드웨어 오프로드 | 소프트웨어, 연결 4개 | 소프트웨어, 연결 1개 |
+|---|---|---|---|
+| 업로드 (LAN → WAN) | 약 2.3 Gbit/s, CPU 1 % 미만 | 약 2.2 Gbit/s | 약 1.4 Gbit/s |
+| 다운로드 (WAN → LAN) | 약 2.3 Gbit/s, CPU 1 % 미만 | 약 2.3 Gbit/s | 0.8~1.25 Gbit/s |
+| 업로드, 태그 WAN (`wan.10`) | 약 2.3 Gbit/s | 측정하지 않음 | 측정하지 않음 |
+| 다운로드, 태그 WAN (`wan.10`) | 약 2.0 Gbit/s (r120) | 측정하지 않음 | 측정하지 않음 |
+| WAN 쪽에서 들어오는 포트 포워딩 | 약 2.3 Gbit/s | 측정하지 않음 | 측정하지 않음 |
 
-소프트웨어 쪽 수치는 r120부터 기본값인 패킷 스티어링(모든 코어)을 켠 상태입니다. 가끔 연결 하나가 코어 하나에 몰리면 약 900 Mbit/s로 나오는데, 이것이 r120 이전의 한계였습니다.
+소프트웨어 경로에서는 연결 하나를 CPU 코어 하나가 처리하므로, 연결 하나의 속도는 잴 때마다 달라집니다.
 
-Wi-Fi 기기의 트래픽은 항상 CPU가 라우팅합니다. 100 Mbit/s 인터넷 회선에서 Wi-Fi 기기로 측정한 속도는 양방향 약 94 Mbit/s(회선 한계)였습니다.
+Wi-Fi 기기의 트래픽은 항상 CPU가 라우팅합니다. 5 GHz 80 MHz에서 2x2 기기로 측정한 속도는 다운로드 약 870 Mbit/s, 업로드 약 1.0 Gbit/s입니다.
 
 ## 하드웨어 플로 오프로딩
 
@@ -62,11 +63,81 @@ Wi-Fi 기기의 트래픽은 항상 CPU가 라우팅합니다. 100 Mbit/s 인터
 - Wi-Fi 트래픽과 IPv6는 가속되지 않습니다. 이전처럼 소프트웨어 경로로 처리됩니다.
 - 태그 WAN(`wan.N`, WAN 포트에 VLAN 태그가 필요한 통신사용)은 양방향 모두 가속됩니다. 가속되는 것은 하나뿐입니다. 기본 경로가 걸린 것, 없으면 VLAN 번호가 가장 낮은 것입니다. 나머지 `wan.N`은 소프트웨어 경로로 처리됩니다.
 - 가속되지 않고 소프트웨어 경로로 가는 것: PPPoE, 자기 MAC 주소를 따로 가진 `wan.N`(다운로드 방향만), VLAN 태그를 붙여 보내는 LAN 기기.
+- 브리지 VLAN 필터링을 켜면 가속되는 범위가 줄어듭니다(다음 절 참고).
 - SQM과 함께 쓰지 마세요. 가속된 트래픽은 CPU를 지나지 않아 속도 제어가 걸리지 않습니다.
 - SSH에서 `be6500-offload-status`를 실행하면 현재 상태를 볼 수 있습니다.
 - 보호 장치: 하드웨어 오프로딩을 켠 부팅이 3분을 넘기지 못하면, 다음 부팅은 모든 트래픽을 소프트웨어로 처리합니다. 그다음 부팅에서 다시 켜집니다.
 
 오프로드 엔진은 Kamil Bienkiewicz의 GL-BE9300 포트에서 가져와 이 기기에 맞게 고친 것입니다(감사 참고).
+
+## LAN 포트의 VLAN
+
+r123부터 `br-lan`의 VLAN 필터링을 지원합니다. 태그 없는 포트와 태그 포트, 포트마다 다른 VLAN, VLAN별 DHCP, Wi-Fi를 VLAN에 넣기가 됩니다. LuCI(네트워크 → 인터페이스 → 장치 → `br-lan` → 브리지 VLAN 필터링)나 SSH에서 설정합니다.
+
+예: 1, 2번 포트는 집 네트워크로 두고, 3번 포트는 인터넷만 되고 집 네트워크에는 닿지 않는 게스트 네트워크(VLAN 10)로 만듭니다. PC는 1번이나 2번 포트에 꽂아 두세요.
+
+```
+uci set network.vlan_home=bridge-vlan
+uci set network.vlan_home.device='br-lan'
+uci set network.vlan_home.vlan='1'
+uci add_list network.vlan_home.ports='lan1:u*'
+uci add_list network.vlan_home.ports='lan2:u*'
+uci set network.lan.device='br-lan.1'
+
+uci set network.vlan_guest=bridge-vlan
+uci set network.vlan_guest.device='br-lan'
+uci set network.vlan_guest.vlan='10'
+uci add_list network.vlan_guest.ports='lan3:u*'
+uci set network.guest=interface
+uci set network.guest.proto='static'
+uci set network.guest.device='br-lan.10'
+uci set network.guest.ipaddr='192.168.10.1'
+uci set network.guest.netmask='255.255.255.0'
+
+uci set dhcp.guest=dhcp
+uci set dhcp.guest.interface='guest'
+uci set dhcp.guest.dhcpv4='server'
+uci set dhcp.guest.start='100'
+uci set dhcp.guest.limit='100'
+uci set dhcp.guest.leasetime='12h'
+
+uci set firewall.guest=zone
+uci set firewall.guest.name='guest'
+uci set firewall.guest.network='guest'
+uci set firewall.guest.input='ACCEPT'
+uci set firewall.guest.output='ACCEPT'
+uci set firewall.guest.forward='REJECT'
+uci set firewall.guest_wan=forwarding
+uci set firewall.guest_wan.src='guest'
+uci set firewall.guest_wan.dest='wan'
+
+uci commit
+reboot
+```
+
+- 주소는 `br-lan` 자체가 아니라 VLAN 장치(`br-lan.1`, `br-lan.10`)에 두세요. VLAN 필터링을 켜면 `br-lan` 자체에 둔 주소에는 LAN 포트에서 접속할 수 없습니다.
+- `dhcpv4='server'` 줄이 꼭 필요합니다. 없으면 그 VLAN에서 주소를 나눠 주지 않습니다.
+- `input='ACCEPT'`이면 게스트가 공유기 관리 화면을 열 수 있습니다. 막으려면 `REJECT`로 바꾸고 DHCP와 DNS를 허용하는 규칙을 추가하세요.
+- VLAN 번호 3072 이상은 쓸 수 없습니다.
+
+VLAN 필터링을 켰을 때의 처리 경로입니다.
+
+| 트래픽 | 경로 |
+|---|---|
+| 태그 없는 포트의 업로드 | 하드웨어(켰을 때), 약 2.3 Gbit/s |
+| 다운로드 | CPU. 연결 4개 약 2.0 Gbit/s, 1개 0.8~1.25 Gbit/s |
+| VLAN 사이 | CPU. 연결 4개 1.5~2.1 Gbit/s |
+| 태그 포트 | CPU |
+
+**실험 기능, 기본 꺼짐:** 태그 없는 포트로 가는 다운로드도 하드웨어로 보낼 수 있습니다(약 2.3 Gbit/s). 다음 재부팅까지 켜 보려면:
+
+```
+echo 1 > /sys/module/qcom_ppe/parameters/bridge_vlan_untagged
+```
+
+- 계속 쓰려면 같은 줄을 `/etc/rc.local`의 `exit 0` 위에 넣습니다.
+- 그 포트의 PVID가 해당 VLAN일 때만 가속됩니다.
+- 하드웨어로 가는 흐름은 브리지 방화벽 규칙(`nft` bridge family, `br_netfilter`)을 거치지 않습니다. 이 규칙이나 브리지의 STP, VLAN별 포트 상태를 쓴다면 켜지 마세요.
 
 ## 다운로드
 
@@ -105,7 +176,7 @@ OpenWrt는 두 번째 시스템 슬롯(`rootfs_1`)에 기록됩니다. 첫 번�
 
 1. 순정 펌웨어에 root SSH를 엽니다.
    - **순정 1.0.64:** [xiaomi-be6500-ssh-tool](https://github.com/junkim0215/xiaomi-be6500-ssh-tool). **Windows 전용**이며, 키 인증 방식의 임시 root SSH를 포트 2222에 열고 키 파일 `rn02_key`를 홈 폴더에 만들어 줍니다. 재부팅하면 SSH는 사라집니다.
-   - **순정 1.0.29, 1.0.42, 1.0.43:** [XMiR-Patcher](https://github.com/openwrt-xiaomi/xmir-patcher) (포트 22의 일반 SSH. 아래 명령에서 포트와 키 옵션은 빼면 됩니다). 이 릴리스로는 시험하지 않았습니다.
+   - **순정 1.0.29, 1.0.42, 1.0.43:** [XMiR-Patcher](https://github.com/openwrt-xiaomi/xmir-patcher) (포트 22의 일반 SSH. 아래 명령에서 포트와 키 옵션은 빼면 됩니다). 1.0.29에서 이 방법으로 r120-pre1을 설치한 사용자 보고가 있습니다.
 
    아래 명령은 1.0.64 도구를 쓴 뒤 Windows PowerShell에서 입력하는 기준입니다.
 
@@ -135,7 +206,7 @@ OpenWrt는 두 번째 시스템 슬롯(`rootfs_1`)에 기록됩니다. 첫 번�
 3. factory 이미지를 복사합니다. 공유기의 SSH 창이 아니라 **PC에서** 실행합니다. 순정 펌웨어에는 `scp -O`가 필요합니다.
 
    ```
-   scp -O -P 2222 -i "$HOME\rn02_key" -o UserKnownHostsFile=NUL -o StrictHostKeyChecking=no -o PubkeyAcceptedAlgorithms=+ssh-rsa -o HostkeyAlgorithms=+ssh-rsa openwrt-xiaomi_be6500-squashfs-factory-r120-pre1.ubi root@192.168.31.1:/tmp/factory.ubi
+   scp -O -P 2222 -i "$HOME\rn02_key" -o UserKnownHostsFile=NUL -o StrictHostKeyChecking=no -o PubkeyAcceptedAlgorithms=+ssh-rsa -o HostkeyAlgorithms=+ssh-rsa openwrt-xiaomi_be6500-squashfs-factory-r123-pre1.ubi root@192.168.31.1:/tmp/factory.ubi
    ```
 
 4. 공유기에서 파일을 확인하고 기록합니다. 체크섬이 `SHA256SUMS`와 같아야 하며, 다르면 진행하지 않습니다.
@@ -201,7 +272,7 @@ OpenWrt는 순정이 업데이트를 설치하기 전까지 두 번째 슬롯에
 
 ## 알려진 제한
 
-- 브리지 VLAN 필터링(`br-lan`의 포트별 VLAN)은 지원하지 않습니다. 꼭 필요하면 이 제한이 없는 빌드는 r27-pre1뿐이고, 거기에는 하드웨어 오프로딩이 없습니다. 지원할 예정입니다.
+- 브리지 VLAN 필터링을 켜면 하드웨어 오프로딩을 켰더라도 다운로드와 태그 트래픽은 기본적으로 CPU가 처리합니다("LAN 포트의 VLAN" 참고).
 - r102부터 스위치가 802.1Q 기반 DSA 태그(`tag_8021q`)를 쓰고, r120부터는 태그 WAN 프레임이 지나가도록 QinQ 모드로 동작합니다. 포트 이름은 그대로입니다. VLAN 번호 3072 이상은 내부에서 씁니다.
 - PPPoE와 IPv6는 태그 WAN 유무와 관계없이 시험하지 못했습니다. 소프트웨어 경로로 동작할 것으로 봅니다.
 - 하드웨어 오프로딩을 켠 채 돌려 본 시간은 며칠이 아니라 몇 시간입니다.
@@ -211,15 +282,15 @@ OpenWrt는 순정이 업데이트를 설치하기 전까지 두 번째 슬롯에
 - 기기가 접속을 끊을 때 커널 로그에 `failed to flush transmit queue, data pkts pending N`이 가끔 찍힙니다. 영향은 확인되지 않았습니다.
 - 부팅 중 `clk-rcg2.c` 커널 경고(call trace 포함)가 두 번 나옵니다. 영향은 확인되지 않았습니다.
 - 2.4 GHz 라디오의 펌웨어 크래시 덤프는 꺼 두었습니다.
-- 공식 `base`, `luci`, `packages`, `routing`, `telephony`, `video` 패키지 피드만 쓸 수 있습니다. 이미지에 없는 커널 모듈은 `apk add kmod-…`로 설치할 수 없습니다.
+- 공식 `base`, `luci`, `packages`, `routing`, `telephony`, `video` 패키지 피드만 쓸 수 있습니다. 이미지에 없는 커널 모듈은 `apk add kmod-…`로 설치할 수 없습니다. WireGuard와 `kmod-tun`(OpenVPN, Tailscale에 필요)은 이미지에 들어 있습니다. OpenVPN과 Tailscale 자체는 들어 있지 않으며, Tailscale은 남는 공간(약 18 MB)에 들어가지 않을 수 있습니다.
 
 ## 소스와 빌드
 
-소스는 junkim0215/openwrt에 있습니다. r27까지는 `be6500` 브랜치, r102부터는 `be6500-hwoffload` 브랜치입니다. 릴리스마다 태그(`be6500-rNN`)에서 빌드하며, 릴리스 노트에 태그와 커밋이 적혀 있습니다. 릴리스 번호는 OpenWrt 베이스 위에 쌓인 커밋 수입니다(`r38677+120` → r120).
+소스는 junkim0215/openwrt에 있습니다. r27까지는 `be6500` 브랜치, r102와 r120은 `be6500-hwoffload` 브랜치, r123은 더 새로운 OpenWrt 베이스로 옮긴 `be6500-r123` 브랜치입니다. 릴리스마다 태그(`be6500-rNN-pre1`)에서 빌드하며, 릴리스 노트에 태그와 커밋이 적혀 있습니다. 릴리스 번호는 OpenWrt 베이스 위에 쌓인 커밋 수입니다(`r39719+123` → r123).
 
 ```
 git clone https://github.com/junkim0215/openwrt.git && cd openwrt
-git checkout be6500-rNN    # 예: be6500-r120-pre1
+git checkout be6500-rNN-pre1    # 예: be6500-r123-pre1
 ./scripts/feeds update -a && ./scripts/feeds install -a
 cp <diffconfig> .config && make defconfig && make -j$(nproc)
 ```

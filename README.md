@@ -24,7 +24,8 @@ An unofficial OpenWrt port for the Xiaomi BE6500 (model RN02, mainland China; Qu
 | Software routing offload | Working, off by default |
 | Hardware routing offload (PPE) | Working for wired IPv4 NAT, **off by default** (see below) |
 | Tagged WAN (`wan.N`) | Working, hardware offload for one tagged WAN (see below) |
-| VLAN filtering on the bridge | **Not supported** (see Known limitations) |
+| VLAN filtering on the bridge (per-port VLANs) | Working since r123 (see below) |
+| WireGuard | Included since r123 |
 | Packet steering | On by default (all cores) |
 | Status LED (white, orange), reset button | Working |
 | Mesh button, WPS | Not supported (the button does nothing) |
@@ -32,27 +33,27 @@ An unofficial OpenWrt port for the Xiaomi BE6500 (model RN02, mainland China; Qu
 | Switch port counters (`ethtool -S <port>`) | Working |
 | LuCI, sysupgrade (keeping settings) | Working |
 | Returning to the stock firmware in the other slot | Working |
-| 5 GHz 160 MHz and DFS, IPv6, PPPoE | **Untested** |
-| Units with GigaDevice flash (GD5F1GM7RExxG) | **Fixed in r120, not yet confirmed on such a unit.** r102-pre1 and earlier do not boot on them (the router falls back to the stock firmware after a power cycle). The tested unit has ESMT F50D1G41LB |
+| 5 GHz 160 MHz and DFS | Works on channel 116 (user report); radar handling untested |
+| IPv6, PPPoE | **Untested** |
+| Units with GigaDevice flash | Works with r120 (user report); r123 not yet confirmed on such a unit. r102-pre1 and earlier do not boot on them |
 
-Tested on a single unit. Installing from stock firmware 1.0.64 (the newest version in December 2026) was tested with the r27 builds; the r120 image itself was checked with sysupgrade.
+Tested on the author's unit (ESMT flash), except where a user report is named. Installing from stock firmware 1.0.64 (the newest version in December 2026) was tested with the r27 builds, and a user installed r120 from stock 1.0.29. The r123 image itself was checked with sysupgrade.
 
 ### Throughput
 
-Wired IPv4 NAT, iperf3 for 30 seconds, client on a LAN port and server on the WAN side, both on 2.5 Gbit/s links.
+Wired IPv4 NAT, iperf3, client on a LAN port and server on the WAN side, both on 2.5 Gbit/s links. Measured with r123 unless noted.
 
-| Test | Hardware offload | Software offload |
-|---|---|---|
-| Upload (LAN to WAN) | about 2.2 Gbit/s, CPU about 1 % | about 1.7 Gbit/s, CPU about half busy |
-| Download (WAN to LAN) | about 2.0 Gbit/s, CPU about 1 % | about 1.6 Gbit/s |
-| Upload, tagged WAN (`wan.10`) | about 2.2 Gbit/s, CPU about 1 % | about 1.7 Gbit/s |
-| Download, tagged WAN (`wan.10`) | about 2.0 Gbit/s, CPU about 1 % | about 1.6 Gbit/s |
-| Port forwarding from the WAN side, plain or tagged | 1.9 to 2.2 Gbit/s | not measured |
-| Client on a 1 Gbit/s link | about 940 Mbit/s (link limit) | not measured again |
+| Test | Hardware offload | Software, 4 connections | Software, 1 connection |
+|---|---|---|---|
+| Upload (LAN to WAN) | about 2.3 Gbit/s, CPU below 1 % | about 2.2 Gbit/s | about 1.4 Gbit/s |
+| Download (WAN to LAN) | about 2.3 Gbit/s, CPU below 1 % | about 2.3 Gbit/s | 0.8 to 1.25 Gbit/s |
+| Upload, tagged WAN (`wan.10`) | about 2.3 Gbit/s | not measured | not measured |
+| Download, tagged WAN (`wan.10`) | about 2.0 Gbit/s (r120) | not measured | not measured |
+| Port forwarding from the WAN side | about 2.3 Gbit/s | not measured | not measured |
 
-The software figures are with packet steering on all cores, the default since r120. Now and then a connection lands on a single core and runs at about 900 Mbit/s, which was the limit before r120.
+In software, one connection is handled by one CPU core, so its speed varies from run to run.
 
-Wi-Fi clients are always routed by the CPU. On a 100 Mbit/s internet line a Wi-Fi client measured about 94 Mbit/s in both directions (line limit).
+Wi-Fi clients are always routed by the CPU. A 2x2 client on 5 GHz at 80 MHz measured about 870 Mbit/s down and 1.0 Gbit/s up.
 
 ## Hardware flow offloading
 
@@ -62,11 +63,81 @@ Wired IPv4 NAT traffic (TCP and UDP, both directions, port forwarding included) 
 - Wi-Fi traffic and IPv6 are not accelerated. They use the software path as before.
 - A tagged WAN (`wan.N`, for ISPs that need a VLAN tag on the WAN port) is accelerated in both directions. Only one is: the one that carries the default route, or else the one with the lowest VLAN ID. Any other `wan.N` uses the software path.
 - Not accelerated, software path: PPPoE, a `wan.N` that has its own MAC address (download only), and LAN clients that send VLAN-tagged frames.
+- With VLAN filtering on the bridge, less is accelerated (see the next section).
 - Do not combine it with SQM. Accelerated traffic does not pass through the CPU, so it cannot be shaped.
 - `be6500-offload-status` (over SSH) shows the current state.
 - Safety net: if a boot with hardware offloading on does not stay up for 3 minutes, the next boot forwards everything in software. The boot after that turns it on again.
 
 The offload engine comes from Kamil Bienkiewicz's GL-BE9300 port (see Credits), with changes for this board.
+
+## VLANs on the LAN ports
+
+Since r123, VLAN filtering on `br-lan` is supported: untagged and tagged ports, a different VLAN per port, DHCP per VLAN and Wi-Fi networks in a VLAN. It can be set up in LuCI (Network → Interfaces → Devices → `br-lan` → Bridge VLAN filtering) or over SSH.
+
+Example: ports 1 and 2 stay in the home network, port 3 becomes a guest network (VLAN 10) that reaches the internet but not the home network. Keep your PC on port 1 or 2.
+
+```
+uci set network.vlan_home=bridge-vlan
+uci set network.vlan_home.device='br-lan'
+uci set network.vlan_home.vlan='1'
+uci add_list network.vlan_home.ports='lan1:u*'
+uci add_list network.vlan_home.ports='lan2:u*'
+uci set network.lan.device='br-lan.1'
+
+uci set network.vlan_guest=bridge-vlan
+uci set network.vlan_guest.device='br-lan'
+uci set network.vlan_guest.vlan='10'
+uci add_list network.vlan_guest.ports='lan3:u*'
+uci set network.guest=interface
+uci set network.guest.proto='static'
+uci set network.guest.device='br-lan.10'
+uci set network.guest.ipaddr='192.168.10.1'
+uci set network.guest.netmask='255.255.255.0'
+
+uci set dhcp.guest=dhcp
+uci set dhcp.guest.interface='guest'
+uci set dhcp.guest.dhcpv4='server'
+uci set dhcp.guest.start='100'
+uci set dhcp.guest.limit='100'
+uci set dhcp.guest.leasetime='12h'
+
+uci set firewall.guest=zone
+uci set firewall.guest.name='guest'
+uci set firewall.guest.network='guest'
+uci set firewall.guest.input='ACCEPT'
+uci set firewall.guest.output='ACCEPT'
+uci set firewall.guest.forward='REJECT'
+uci set firewall.guest_wan=forwarding
+uci set firewall.guest_wan.src='guest'
+uci set firewall.guest_wan.dest='wan'
+
+uci commit
+reboot
+```
+
+- Put each address on the VLAN device (`br-lan.1`, `br-lan.10`), not on `br-lan` itself. With VLAN filtering on, an address on `br-lan` itself cannot be reached from the LAN ports.
+- The `dhcpv4='server'` line is needed. Without it OpenWrt hands out no addresses in that VLAN.
+- `input='ACCEPT'` lets guests open the router's own pages. To block that, set it to `REJECT` and add rules for DHCP and DNS.
+- VLAN IDs 3072 and above cannot be used.
+
+With VLAN filtering on, traffic is handled like this:
+
+| Traffic | Path |
+|---|---|
+| Upload from untagged ports | hardware (if turned on), about 2.3 Gbit/s |
+| Download | CPU, about 2.0 Gbit/s with 4 connections, 0.8 to 1.25 Gbit/s with one |
+| Between VLANs | CPU, 1.5 to 2.1 Gbit/s with 4 connections |
+| Tagged ports | CPU |
+
+**Experimental, off by default:** downloads to untagged ports can run in hardware too (about 2.3 Gbit/s). To try it until the next reboot:
+
+```
+echo 1 > /sys/module/qcom_ppe/parameters/bridge_vlan_untagged
+```
+
+- To keep it, put the same line into `/etc/rc.local` above `exit 0`.
+- A download is accelerated only when the port's PVID is that VLAN.
+- Hardware flows do not pass bridge firewall rules (`nft` bridge family, `br_netfilter`). Leave the option off if you use them, or if you use STP or per-VLAN port states on the bridge.
 
 ## Downloads
 
@@ -105,7 +176,7 @@ OpenWrt is written to the second system slot (`rootfs_1`). The first slot keeps 
 
 1. Get root SSH access to the stock firmware.
    - **Stock 1.0.64:** [xiaomi-be6500-ssh-tool](https://github.com/junkim0215/xiaomi-be6500-ssh-tool). It runs on **Windows only**, opens a temporary root SSH on port 2222 with key login and writes the key `rn02_key` to your home folder. The SSH is gone after a reboot.
-   - **Stock 1.0.29, 1.0.42, 1.0.43:** [XMiR-Patcher](https://github.com/openwrt-xiaomi/xmir-patcher) (normal SSH on port 22; leave out the port and key options below). Not tested with this release.
+   - **Stock 1.0.29, 1.0.42, 1.0.43:** [XMiR-Patcher](https://github.com/openwrt-xiaomi/xmir-patcher) (normal SSH on port 22; leave out the port and key options below). A user installed r120-pre1 from 1.0.29 this way.
 
    The commands below are for Windows PowerShell after using the 1.0.64 tool.
 
@@ -135,7 +206,7 @@ OpenWrt is written to the second system slot (`rootfs_1`). The first slot keeps 
 3. Copy the factory image. Run this **on the PC**, not in the router's SSH window. The stock firmware needs `scp -O`.
 
    ```
-   scp -O -P 2222 -i "$HOME\rn02_key" -o UserKnownHostsFile=NUL -o StrictHostKeyChecking=no -o PubkeyAcceptedAlgorithms=+ssh-rsa -o HostkeyAlgorithms=+ssh-rsa openwrt-xiaomi_be6500-squashfs-factory-r120-pre1.ubi root@192.168.31.1:/tmp/factory.ubi
+   scp -O -P 2222 -i "$HOME\rn02_key" -o UserKnownHostsFile=NUL -o StrictHostKeyChecking=no -o PubkeyAcceptedAlgorithms=+ssh-rsa -o HostkeyAlgorithms=+ssh-rsa openwrt-xiaomi_be6500-squashfs-factory-r123-pre1.ubi root@192.168.31.1:/tmp/factory.ubi
    ```
 
 4. On the router, check the file and write it. The checksum must match `SHA256SUMS`; do not go on if it does not.
@@ -201,7 +272,7 @@ If nothing boots, U-Boot has a recovery mode that takes a signed stock image ove
 
 ## Known limitations
 
-- VLAN filtering on the bridge (per-port VLANs on `br-lan`) is not supported. If you need it, r27-pre1 is the only build without this limit, and it has no hardware offloading. Support is planned.
+- With VLAN filtering on the bridge, downloads and tagged traffic use the CPU by default, also when hardware offloading is on (see "VLANs on the LAN ports").
 - Since r102 the switch uses 802.1Q-based DSA tagging (`tag_8021q`), and since r120 it runs in QinQ mode so that tagged WAN frames pass. The port names are the same. VLAN IDs 3072 and above are used internally.
 - PPPoE and IPv6 have not been tested, with or without a tagged WAN. They are expected to work on the software path.
 - Hardware offloading has been run for hours, not days.
@@ -211,18 +282,18 @@ If nothing boots, U-Boot has a recovery mode that takes a signed stock image ove
 - `failed to flush transmit queue, data pkts pending N` appears in the kernel log now and then when a client leaves. No effect has been seen.
 - A kernel warning from `clk-rcg2.c` (with a call trace) appears twice during boot. No effect has been seen.
 - Firmware crash dumps of the 2.4 GHz radio are switched off.
-- Only the official `base`, `luci`, `packages`, `routing`, `telephony` and `video` package feeds work. Kernel modules that are not in the image cannot be installed with `apk add kmod-…`.
+- Only the official `base`, `luci`, `packages`, `routing`, `telephony` and `video` package feeds work. Kernel modules that are not in the image cannot be installed with `apk add kmod-…`. WireGuard and `kmod-tun` (needed by OpenVPN and Tailscale) are in the image; OpenVPN and Tailscale themselves are not, and Tailscale may not fit into the free space (about 18 MB).
 
 ## Source and building
 
-The source is in junkim0215/openwrt. Releases up to r27 are on branch `be6500`; r102 and later are
-on branch `be6500-hwoffload`. Each release is built from a tag (`be6500-rNN`); each release note
-lists its tag and commit. The release number is the number of commits on top of the OpenWrt
-base (`r38677+120` → r120).
+The source is in junkim0215/openwrt. Releases up to r27 are on branch `be6500`, r102 and r120 on
+`be6500-hwoffload`, and r123 on `be6500-r123` (moved to a newer OpenWrt base). Each release is
+built from a tag (`be6500-rNN-pre1`); each release note lists its tag and commit. The release number is
+the number of commits on top of the OpenWrt base (`r39719+123` → r123).
 
 ```
 git clone https://github.com/junkim0215/openwrt.git && cd openwrt
-git checkout be6500-rNN    # e.g. be6500-r120-pre1
+git checkout be6500-rNN-pre1    # e.g. be6500-r123-pre1
 ./scripts/feeds update -a && ./scripts/feeds install -a
 cp <diffconfig> .config && make defconfig && make -j$(nproc)
 ```
